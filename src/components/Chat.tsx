@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import {
   Box,
   Paper,
@@ -9,99 +9,20 @@ import {
 } from "@mui/material";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-
-type Message = {
-  id: number;
-  text: string;
-  author: "user" | "bot";
-};
-
-const styles = {
-  rootPaper: {
-    width: 360,
-    p: 2,
-    display: "flex",
-    flexDirection: "column",
-    gap: 1,
-  },
-  messagesPaper: {
-    height: 400,
-    overflowY: "auto",
-    p: 1,
-    bgcolor: "#fafafa",
-  },
-  messageBox: (author: string) => ({
-    display: "flex",
-    justifyContent: author === "user" ? "flex-end" : "flex-start",
-    my: 0.5,
-  }),
-  messagePaper: (author: string) => ({
-    maxWidth: "80%",
-    p: "8px 10px",
-    borderRadius: 3,
-    bgcolor: author === "user" ? "#cfe9ff" : "#e6e6e6",
-  }),
-  sendButton: {
-    textTransform: "none",
-  },
-};
-
-const delay = (timeout: number) =>
-  new Promise((resolve) => setTimeout(resolve, timeout));
+import { AUTHOR_USER } from "../types";
+import { useChatLogic } from "../hooks/useChatLogic";
+import { styles } from "./styles";
 
 const Chat: React.FC = () => {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
-  const idCounterRef = useRef(1);
-  const [isBotTyping, setIsBotTyping] = useState<boolean>(false);
-  const timeoutsRef = useRef<number[]>([]);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "end",
-    });
-  }, [messages]);
-
-  useEffect(() => {
-    return () => {
-      timeoutsRef.current.forEach((t) => clearTimeout(t));
-      timeoutsRef.current = [];
-    };
-  }, []);
-
-  const sendMessage = async () => {
-    const text = input.trim();
-    if (!text) return;
-
-    const userMessage: Message = {
-      id: idCounterRef.current++,
-      text,
-      author: "user",
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
-    setInput("");
-    setIsBotTyping(true);
-
-    await delay(1000);
-
-    const botMessage: Message = {
-      id: idCounterRef.current++,
-      text: userMessage.text,
-      author: "bot",
-    };
-    setMessages((prev) => [...prev, botMessage]);
-    setIsBotTyping(false);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      sendMessage();
-    }
-  };
+  const {
+    messages,
+    input,
+    setInput,
+    isBotTyping,
+    sendMessage,
+    handleKeyDown,
+    messagesEndRef,
+  } = useChatLogic();
 
   return (
     <Paper sx={styles.rootPaper} elevation={3}>
@@ -109,25 +30,54 @@ const Chat: React.FC = () => {
 
       <Paper variant="outlined" sx={styles.messagesPaper}>
         {messages.map((message) => {
-          const Icon =
-            message.author === "user" ? AccountCircleIcon : SmartToyIcon;
+          const isMyMessage = message.author === AUTHOR_USER;
+          const Icon = isMyMessage ? AccountCircleIcon : SmartToyIcon;
+
+          const errorMessage = message.error;
 
           return (
             <Box key={message.id} sx={styles.messageBox(message.author)}>
-              <Icon
-                color={message.author === "user" ? "primary" : "secondary"}
-                fontSize="small"
-              />
               <Paper sx={styles.messagePaper(message.author)}>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  display="block"
+                <Stack
+                  direction="row"
+                  gap={1}
+                  alignItems="center"
                   mb={0.5}
+                  justifyContent={isMyMessage ? "flex-end" : "flex-start"}
                 >
-                  {message.author === "user" ? "Вы" : "Бот"}
+                  <Icon
+                    color={isMyMessage ? "primary" : "secondary"}
+                    fontSize="small"
+                  />
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    display="block"
+                  >
+                    {isMyMessage ? "Вы" : "Бот"}
+                  </Typography>
+                </Stack>
+
+                <Typography
+                  variant="body2"
+                  textAlign={isMyMessage ? "right" : "left"}
+                  sx={{
+                    overflowWrap: "break-word",
+                  }}
+                >
+                  {message.text}
                 </Typography>
-                <Typography variant="body2">{message.text}</Typography>
+
+                {errorMessage && (
+                  <Typography
+                    color="error"
+                    fontSize={11}
+                    mt={1}
+                    textAlign="right"
+                  >
+                    {errorMessage}
+                  </Typography>
+                )}
               </Paper>
             </Box>
           );
